@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TreeEvolve 3D</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #1a1a2e;
+    color: #e0e0e0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  header {
+    text-align: center;
+    padding: 28px 20px 12px;
+    width: 100%;
+  }
+
+  header h1 {
+    font-size: 2.2rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    background: linear-gradient(135deg, #6dd490, #3da35d);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    margin-top: 6px;
+    font-size: 0.95rem;
+    color: #8a8aaa;
+  }
+
+  #stats {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    padding: 10px 0 18px;
+    font-size: 0.82rem;
+    color: #7a7a9a;
+    flex-wrap: wrap;
+  }
+
+  #stats span {
+    background: rgba(255,255,255,0.04);
+    padding: 4px 12px;
+    border-radius: 20px;
+  }
+
+  #stats strong {
+    color: #6dd490;
+    font-weight: 600;
+  }
+
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    padding: 0 24px 40px;
+    max-width: 1200px;
+    width: 100%;
+  }
+
+  .tree-card {
+    position: relative;
+    background: linear-gradient(145deg, #16213e, #1a1a2e);
+    border: 2px solid rgba(109, 212, 144, 0.12);
+    border-radius: 14px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    overflow: hidden;
+  }
+
+  .tree-card:hover {
+    border-color: rgba(109, 212, 144, 0.45);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(109, 212, 144, 0.1);
+  }
+
+  .tree-card.selected {
+    border-color: #6dd490;
+    box-shadow: 0 0 20px rgba(109, 212, 144, 0.25);
+  }
+
+  .tree-card canvas {
+    display: block;
+    width: 100%;
+    height: 340px;
+  }
+
+  .tree-card .label {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 8px 12px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.75));
+    font-size: 0.68rem;
+    color: #aaa;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 2;
+    line-height: 1.4;
+  }
+
+  .tree-card .label .hint {
+    color: #6dd490;
+    opacity: 0;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+
+  .tree-card:hover .label .hint {
+    opacity: 1;
+  }
+
+  #controls {
+    padding: 14px 24px 24px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  button {
+    background: linear-gradient(135deg, #3da35d, #2d8a4e);
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+  }
+
+  button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(61, 163, 93, 0.35);
+  }
+
+  button:active { transform: translateY(0); }
+
+  button.secondary {
+    background: rgba(255,255,255,0.07);
+    color: #ccc;
+  }
+
+  button.secondary:hover {
+    background: rgba(255,255,255,0.12);
+    box-shadow: none;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .gen-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(0,0,0,0.6);
+    color: #6dd490;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 10px;
+    pointer-events: none;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    z-index: 2;
+  }
+
+  .parent-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(109, 212, 144, 0.25);
+    color: #6dd490;
+    font-size: 0.6rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 10px;
+    pointer-events: none;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    z-index: 2;
+  }
+
+  .trait-tags {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    position: absolute;
+    bottom: 28px;
+    left: 8px;
+    right: 8px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .trait-tag {
+    background: rgba(0,0,0,0.5);
+    color: #bbb;
+    font-size: 0.55rem;
+    padding: 2px 6px;
+    border-radius: 6px;
+    backdrop-filter: blur(4px);
+  }
+
+  .trait-tag.fruit { color: #ff9a76; }
+  .trait-tag.flower { color: #f7a8d8; }
+  .trait-tag.moss { color: #8bdb81; }
+
+  @media (max-width: 900px) {
+    #grid { grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 0 12px 30px; }
+  }
+  @media (max-width: 550px) {
+    header h1 { font-size: 1.6rem; }
+    #grid { grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 8px 20px; }
+    .tree-card canvas { height: 240px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>TreeEvolve 3D</h1>
+  <p>Click a tree to select it, then evolve. Drag to orbit. Fruits, flowers, moss & more evolve too.</p>
+</header>
+
+<div id="stats">
+  <span>Generation: <strong id="gen-num">1</strong></span>
+  <span>Population: <strong id="pop-num">9</strong></span>
+  <span>Mutations: <strong id="mut-rate">Medium</strong></span>
+  <span>Genes: <strong id="gene-count">0</strong></span>
+</div>
+
+<div id="controls">
+  <button id="btn-evolve" disabled>Evolve Selected Tree</button>
+  <button id="btn-random" class="secondary">New Random Population</button>
+  <button id="btn-mutrate" class="secondary">Mutation Rate: Medium</button>
+</div>
+
+<div id="grid"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── Utility ──────────────────────────────────────────────────
+
+function randF(min, max) { return min + Math.random() * (max - min); }
+function randI(min, max) { return Math.floor(randF(min, max + 1)); }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function hsl(h, s, l) { const c = new THREE.Color(); c.setHSL(h, s, l); return c; }
+
+// ── MEGA GENOME ──────────────────────────────────────────────
+
+function randomGenome() {
+  return {
+    // ── Structure ──
+    trunkLen:        randF(1.8, 4.5),
+    trunkRadius:     randF(0.12, 0.4),
+    branchRatio:     randF(0.55, 0.82),
+    radiusRatio:     randF(0.5, 0.78),
+    angleLeft:       randF(18, 55),
+    angleRight:      randF(18, 55),
+    angleTwist:      randF(-15, 15),
+    depth:           randI(5, 9),
+    curvature:       randF(-0.18, 0.18),
+    taper:           randF(0.65, 1.0),
+    gravity:         randF(-0.02, 0.06),
+    bushiness:       randF(0.0, 0.4),
+    trunkCurve:      randF(-0.1, 0.1),
+    lengthVariance:  randF(0.0, 0.18),
+    rootFlare:       randF(1.0, 2.2),
+    canopyBias:      randF(-0.12, 0.12),
+    phyllotaxy:      randF(80, 170),
+    branchTilt:      randF(-12, 12),
+
+    // ── Bark ──
+    barkHue:         randF(0.0, 1.0),      // full spectrum now
+    barkSat:         randF(0.05, 0.8),
+    barkLight:       randF(0.1, 0.55),
+    barkRoughness:   randF(0.5, 1.0),
+    barkMetalness:   randF(0.0, 0.15),
+
+    // ── Leaves ──
+    leafSize:        randF(0.12, 0.6),
+    leafDensity:     randF(0.2, 1.0),
+    leafHue:         randF(0.0, 1.0),      // full spectrum
+    leafSat:         randF(0.2, 1.0),
+    leafLight:       randF(0.2, 0.6),
+    leafShape:       randI(0, 3),           // 0=sphere 1=diamond 2=crystal 3=flat disc
+    leafOpacity:     randF(0.6, 1.0),
+    leafHue2:        randF(0.0, 1.0),      // secondary color for bicolor
+    leafMix:         randF(0.0, 1.0),       // 0=all primary, 1=all secondary
+    leafEmissive:    randF(0.0, 0.15),      // slight glow
+
+    // ── Fruits ──
+    fruitDensity:    randF(0.0, 0.6),       // 0 = no fruit
+    fruitSize:       randF(0.06, 0.3),
+    fruitHue:        randF(0.0, 1.0),
+    fruitSat:        randF(0.5, 1.0),
+    fruitLight:      randF(0.3, 0.65),
+    fruitShape:      randI(0, 3),           // 0=sphere 1=elongated 2=cluster 3=spiky
+    fruitHang:       randF(0.0, 0.5),       // how far below branch
+    fruitMetalness:  randF(0.0, 0.3),
+    fruitEmissive:   randF(0.0, 0.1),
+
+    // ── Flowers ──
+    flowerDensity:   randF(0.0, 0.5),
+    flowerSize:      randF(0.05, 0.25),
+    flowerHue:       randF(0.0, 1.0),
+    flowerSat:       randF(0.5, 1.0),
+    flowerLight:     randF(0.4, 0.75),
+    flowerPetals:    randI(3, 8),
+    flowerCenterHue: randF(0.1, 0.2),
+    flowerEmissive:  randF(0.0, 0.2),
+
+    // ── Moss / Vines ──
+    mossDensity:     randF(0.0, 0.5),
+    mossHue:         randF(0.2, 0.42),
+    mossSat:         randF(0.3, 0.8),
+    mossLight:       randF(0.15, 0.45),
+    mossThickness:   randF(0.02, 0.12),
+    vineLength:      randF(0.0, 1.5),       // 0 = no vines
+    vineHue:         randF(0.2, 0.4),
+
+    // ── Ground ──
+    groundHue:       randF(0.2, 0.42),
+    groundSat:       randF(0.2, 0.7),
+    groundLight:     randF(0.06, 0.2),
+    mushroomDensity: randF(0.0, 0.5),
+    mushroomHue:     randF(0.0, 1.0),
+    mushroomSize:    randF(0.05, 0.2),
+    grassDensity:    randF(0.0, 0.8),
+    grassHeight:     randF(0.05, 0.3),
+    grassHue:        randF(0.22, 0.42),
+
+    // ── Atmosphere ──
+    skyHue:          randF(0.55, 0.75),
+    skyLight:        randF(0.02, 0.12),
+    fogDensity:      randF(0.01, 0.06),
+  };
+}
+
+function cloneGenome(g) { return Object.assign({}, g); }
+
+const GENE_COUNT = Object.keys(randomGenome()).length;
+
+// ── RANGES ───────────────────────────────────────────────────
+
+const RANGES = {
+  trunkLen: [1.0, 6.5], trunkRadius: [0.06, 0.55], branchRatio: [0.4, 0.9],
+  radiusRatio: [0.35, 0.85], angleLeft: [5, 75], angleRight: [5, 75],
+  angleTwist: [-30, 30], depth: [3, 10], curvature: [-0.35, 0.35],
+  taper: [0.45, 1.0], gravity: [-0.08, 0.12], bushiness: [0, 0.6],
+  trunkCurve: [-0.18, 0.18], lengthVariance: [0.0, 0.3], rootFlare: [1.0, 3.5],
+  canopyBias: [-0.25, 0.25], phyllotaxy: [50, 200], branchTilt: [-25, 25],
+
+  barkHue: [0, 1], barkSat: [0.0, 1.0], barkLight: [0.05, 0.65],
+  barkRoughness: [0.3, 1.0], barkMetalness: [0.0, 0.3],
+
+  leafSize: [0.05, 0.9], leafDensity: [0.0, 1.0],
+  leafHue: [0, 1], leafSat: [0.0, 1.0], leafLight: [0.1, 0.75],
+  leafShape: [0, 3], leafOpacity: [0.3, 1.0],
+  leafHue2: [0, 1], leafMix: [0.0, 1.0], leafEmissive: [0.0, 0.25],
+
+  fruitDensity: [0.0, 0.8], fruitSize: [0.03, 0.45],
+  fruitHue: [0, 1], fruitSat: [0.3, 1.0], fruitLight: [0.2, 0.7],
+  fruitShape: [0, 3], fruitHang: [0.0, 0.8],
+  fruitMetalness: [0.0, 0.5], fruitEmissive: [0.0, 0.2],
+
+  flowerDensity: [0.0, 0.7], flowerSize: [0.03, 0.4],
+  flowerHue: [0, 1], flowerSat: [0.3, 1.0], flowerLight: [0.3, 0.85],
+  flowerPetals: [3, 12], flowerCenterHue: [0.05, 0.3], flowerEmissive: [0.0, 0.35],
+
+  mossDensity: [0.0, 0.7], mossHue: [0.1, 0.5], mossSat: [0.1, 1.0],
+  mossLight: [0.08, 0.55], mossThickness: [0.01, 0.2],
+  vineLength: [0.0, 2.5], vineHue: [0.15, 0.5],
+
+  groundHue: [0.0, 1.0], groundSat: [0.0, 0.9], groundLight: [0.03, 0.3],
+  mushroomDensity: [0.0, 0.8], mushroomHue: [0, 1], mushroomSize: [0.02, 0.35],
+  grassDensity: [0.0, 1.0], grassHeight: [0.02, 0.5], grassHue: [0.15, 0.5],
+
+  skyHue: [0.0, 1.0], skyLight: [0.01, 0.2], fogDensity: [0.005, 0.1],
+};
+
+const INT_KEYS = new Set(['depth', 'leafShape', 'fruitShape', 'flowerPetals']);
+
+// ── Mutation ─────────────────────────────────────────────────
+
+let mutationRate = 1;
+const MUT_LABELS = ['Low', 'Medium', 'High'];
+const MUT_STRENGTHS = [0.04, 0.10, 0.22];
+
+function mutateGenome(parent) {
+  const child = cloneGenome(parent);
+  const strength = MUT_STRENGTHS[mutationRate];
+  for (const key of Object.keys(child)) {
+    if (Math.random() < 0.65) {
+      const range = RANGES[key] || [0, 1];
+      const delta = (range[1] - range[0]) * strength * randF(-1, 1);
+      child[key] = clamp(child[key] + delta, range[0], range[1]);
+      if (INT_KEYS.has(key)) child[key] = Math.round(child[key]);
+    }
+  }
+  return child;
+}
+
+// ── 3D Tree Builder ──────────────────────────────────────────
+
+function buildTree(genome) {
+  const g = genome;
+  const group = new THREE.Group();
+
+  // Materials
+  const barkMat = new THREE.MeshStandardMaterial({
+    color: hsl(g.barkHue, g.barkSat, g.barkLight),
+    roughness: g.barkRoughness,
+    metalness: g.barkMetalness,
+  });
+
+  const fruitMat = new THREE.MeshStandardMaterial({
+    color: hsl(g.fruitHue, g.fruitSat, g.fruitLight),
+    roughness: 0.4,
+    metalness: g.fruitMetalness,
+    emissive: hsl(g.fruitHue, g.fruitSat, g.fruitLight),
+    emissiveIntensity: g.fruitEmissive,
+  });
+
+  const flowerMat = new THREE.MeshStandardMaterial({
+    color: hsl(g.flowerHue, g.flowerSat, g.flowerLight),
+    roughness: 0.5,
+    metalness: 0.0,
+    emissive: hsl(g.flowerHue, g.flowerSat, g.flowerLight),
+    emissiveIntensity: g.flowerEmissive,
+    side: THREE.DoubleSide,
+  });
+
+  const flowerCenterMat = new THREE.MeshStandardMaterial({
+    color: hsl(g.flowerCenterHue, 0.8, 0.5),
+    roughness: 0.6,
+  });
+
+  const mossMat = new THREE.MeshStandardMaterial({
+    color: hsl(g.mossHue, g.mossSat, g.mossLight),
+    roughness: 1.0,
+  });
+
+  // Shared geometries
+  const leafGeos = [
+    new THREE.SphereGeometry(1, 6, 5),
+    new THREE.OctahedronGeometry(1, 0),
+    new THREE.IcosahedronGeometry(1, 0),
+    new THREE.CircleGeometry(1, 8),          // flat disc
+  ];
+
+  const fruitGeos = [
+    new THREE.SphereGeometry(1, 8, 6),                           // sphere
+    new THREE.CapsuleGeometry(0.6, 1.2, 4, 8),                  // elongated
+    new THREE.DodecahedronGeometry(1, 0),                        // cluster-like
+    new THREE.OctahedronGeometry(1, 0),                          // spiky
+  ];
+
+  const petalGeo = new THREE.CircleGeometry(1, 6);
+  const flowerCenterGeo = new THREE.SphereGeometry(1, 6, 4);
+  const mossGeo = new THREE.SphereGeometry(1, 4, 3);
+  const vineGeo = new THREE.CylinderGeometry(0.015, 0.015, 1, 4);
+
+  let totalBranches = 0;
+  const MAX_BRANCHES = 700;
+
+  function addBranch(parentPos, direction, length, radius, depthLeft, rotOffset) {
+    if (depthLeft <= 0 || radius < 0.008 || totalBranches > MAX_BRANCHES) return;
+    totalBranches++;
+
+    const lenMul = 1 + (Math.random() - 0.5) * 2 * g.lengthVariance;
+    const actualLen = length * lenMul;
+
+    const dir = direction.clone().normalize();
+    dir.y -= g.gravity * (g.depth - depthLeft);
+    dir.normalize();
+
+    const curveVec = new THREE.Vector3(
+      g.curvature * (Math.random() - 0.3),
+      0,
+      g.curvature * (Math.random() - 0.3)
+    );
+
+    const endPos = parentPos.clone().addScaledVector(dir, actualLen).add(curveVec);
+
+    // Branch cylinder
+    const topRadius = radius * g.radiusRatio * g.taper;
+    const cylGeo = new THREE.CylinderGeometry(
+      Math.max(topRadius, 0.004), radius, actualLen, 6, 1, true
+    );
+    const mesh = new THREE.Mesh(cylGeo, barkMat);
+    mesh.position.copy(parentPos).lerp(endPos, 0.5);
+    const branchDir = endPos.clone().sub(parentPos).normalize();
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), branchDir);
+    group.add(mesh);
+
+    // ── Moss on branches ──
+    if (radius > 0.04 && Math.random() < g.mossDensity) {
+      const mossCount = Math.floor(randF(1, 4));
+      for (let mi = 0; mi < mossCount; mi++) {
+        const t = randF(0.2, 0.8);
+        const mPos = parentPos.clone().lerp(endPos, t);
+        const mSize = g.mossThickness * randF(0.5, 1.5);
+        // Offset to the side of the branch
+        const side = getPerp(branchDir).multiplyScalar(radius * randF(0.8, 1.3));
+        mPos.add(side);
+        const mMesh = new THREE.Mesh(mossGeo, mossMat);
+        mMesh.scale.set(mSize * 3, mSize, mSize * 3);
+        mMesh.position.copy(mPos);
+        mMesh.rotation.set(randF(0, Math.PI), randF(0, Math.PI), 0);
+        group.add(mMesh);
+      }
+    }
+
+    // ── Vines hanging from branches ──
+    if (g.vineLength > 0.2 && depthLeft <= 3 && Math.random() < g.mossDensity * 0.7) {
+      const vLen = g.vineLength * randF(0.4, 1.2);
+      const vMesh = new THREE.Mesh(vineGeo, new THREE.MeshStandardMaterial({
+        color: hsl(g.vineHue, 0.5, 0.25),
+        roughness: 1.0,
+      }));
+      vMesh.scale.set(1, vLen, 1);
+      vMesh.position.copy(endPos).add(new THREE.Vector3(
+        randF(-0.1, 0.1), -vLen * 0.5, randF(-0.1, 0.1)
+      ));
+      group.add(vMesh);
+
+      // Vine tip leaf
+      if (Math.random() < 0.5) {
+        const vlMesh = new THREE.Mesh(leafGeos[0], mossMat);
+        const vs = g.leafSize * 0.4;
+        vlMesh.scale.set(vs, vs, vs);
+        vlMesh.position.copy(endPos).add(new THREE.Vector3(
+          randF(-0.1, 0.1), -vLen, randF(-0.1, 0.1)
+        ));
+        group.add(vlMesh);
+      }
+    }
+
+    // ── Leaves at terminal branches ──
+    if (depthLeft <= 2 && Math.random() < g.leafDensity) {
+      const leafCount = Math.floor(randF(2, 7));
+      const geoIdx = clamp(g.leafShape, 0, leafGeos.length - 1);
+      for (let li = 0; li < leafCount; li++) {
+        const usePrimary = Math.random() > g.leafMix;
+        const lHue = usePrimary ? g.leafHue : g.leafHue2;
+        const lColor = hsl(
+          lHue + randF(-0.04, 0.04),
+          g.leafSat,
+          g.leafLight + randF(-0.06, 0.06)
+        );
+
+        const lMat = new THREE.MeshStandardMaterial({
+          color: lColor,
+          roughness: 0.65,
+          metalness: 0.0,
+          side: THREE.DoubleSide,
+          transparent: g.leafOpacity < 0.95,
+          opacity: g.leafOpacity,
+          emissive: lColor,
+          emissiveIntensity: g.leafEmissive,
+        });
+
+        const lMesh = new THREE.Mesh(leafGeos[geoIdx], lMat);
+        const ls = g.leafSize * randF(0.5, 1.3);
+        lMesh.scale.set(ls, ls * randF(0.6, 1.5), ls);
+        lMesh.position.copy(endPos).add(new THREE.Vector3(
+          randF(-0.35, 0.35), randF(-0.2, 0.35), randF(-0.35, 0.35)
+        ));
+        lMesh.rotation.set(randF(0, Math.PI), randF(0, Math.PI), randF(0, Math.PI));
+        group.add(lMesh);
+      }
+    }
+
+    // ── Fruits ──
+    if (depthLeft <= 2 && Math.random() < g.fruitDensity) {
+      const fCount = Math.floor(randF(1, 4));
+      const fGeoIdx = clamp(g.fruitShape, 0, fruitGeos.length - 1);
+      for (let fi = 0; fi < fCount; fi++) {
+        const fMesh = new THREE.Mesh(fruitGeos[fGeoIdx], fruitMat);
+        const fs = g.fruitSize * randF(0.6, 1.4);
+        fMesh.scale.set(fs, fs * (g.fruitShape === 1 ? 1.6 : 1.0), fs);
+        fMesh.position.copy(endPos).add(new THREE.Vector3(
+          randF(-0.2, 0.2),
+          -g.fruitHang * randF(0.3, 1.0),
+          randF(-0.2, 0.2)
+        ));
+        fMesh.rotation.set(randF(0, Math.PI), randF(0, Math.PI), 0);
+        group.add(fMesh);
+      }
+    }
+
+    // ── Flowers ──
+    if (depthLeft <= 2 && Math.random() < g.flowerDensity) {
+      const flowerPos = endPos.clone().add(new THREE.Vector3(
+        randF(-0.15, 0.15), randF(0, 0.2), randF(-0.15, 0.15)
+      ));
+
+      // Petals
+      const petalCount = g.flowerPetals;
+      for (let pi = 0; pi < petalCount; pi++) {
+        const angle = (pi / petalCount) * Math.PI * 2;
+        const pMesh = new THREE.Mesh(petalGeo, flowerMat);
+        const ps = g.flowerSize * randF(0.7, 1.2);
+        pMesh.scale.set(ps, ps, ps);
+
+        const petalOffset = new THREE.Vector3(
+          Math.cos(angle) * ps * 0.6,
+          randF(-0.02, 0.05),
+          Math.sin(angle) * ps * 0.6
+        );
+        pMesh.position.copy(flowerPos).add(petalOffset);
+
+        // Tilt petals outward
+        pMesh.rotation.set(
+          -Math.PI * 0.35 + randF(-0.2, 0.2),
+          angle,
+          0
+        );
+        group.add(pMesh);
+      }
+
+      // Flower center
+      const cMesh = new THREE.Mesh(flowerCenterGeo, flowerCenterMat);
+      const cs = g.flowerSize * 0.35;
+      cMesh.scale.set(cs, cs, cs);
+      cMesh.position.copy(flowerPos);
+      group.add(cMesh);
+    }
+
+    // ── Recurse ──
+    const childLen = actualLen * g.branchRatio;
+    const childRadius = topRadius;
+    const phyllo = (g.phyllotaxy * Math.PI) / 180;
+
+    const leftAngle = (g.angleLeft * Math.PI) / 180;
+    const leftDir = dir.clone();
+    rotateAroundAxis(leftDir, getPerp(dir), leftAngle);
+    rotateAroundAxis(leftDir, dir, rotOffset);
+    addBranch(endPos, leftDir, childLen, childRadius, depthLeft - 1, rotOffset + phyllo);
+
+    const rightAngle = (g.angleRight * Math.PI) / 180;
+    const rightDir = dir.clone();
+    rotateAroundAxis(rightDir, getPerp(dir), -rightAngle);
+    rotateAroundAxis(rightDir, dir, rotOffset + phyllo * 0.5);
+    const twistRad = (g.angleTwist * Math.PI) / 180 * (Math.random() - 0.3);
+    rotateAroundAxis(rightDir, dir, twistRad);
+    addBranch(endPos, rightDir, childLen, childRadius, depthLeft - 1, rotOffset + phyllo + Math.PI * 0.7);
+
+    if (Math.random() < g.bushiness && depthLeft > 2) {
+      const extraDir = dir.clone();
+      rotateAroundAxis(extraDir, getPerp(dir), randF(-0.5, 0.5));
+      rotateAroundAxis(extraDir, dir, randF(0, Math.PI * 2));
+      addBranch(endPos, extraDir, childLen * 0.75, childRadius * 0.7, depthLeft - 2, rotOffset + Math.PI);
+    }
+  }
+
+  // Root flare
+  const flareGeo = new THREE.CylinderGeometry(
+    g.trunkRadius, g.trunkRadius * g.rootFlare, g.trunkLen * 0.12, 8, 1, false
+  );
+  const flareMesh = new THREE.Mesh(flareGeo, barkMat);
+  flareMesh.position.set(0, g.trunkLen * 0.06, 0);
+  group.add(flareMesh);
+
+  // Trunk
+  const trunkDir = new THREE.Vector3(
+    Math.sin(g.trunkCurve * 2), 1, Math.sin(g.branchTilt * Math.PI / 180)
+  ).normalize();
+
+  addBranch(
+    new THREE.Vector3(0, g.trunkLen * 0.1, 0),
+    trunkDir, g.trunkLen, g.trunkRadius, g.depth,
+    randF(0, Math.PI * 2)
+  );
+
+  // Clean up shared geos
+  leafGeos.forEach(geo => geo.dispose());
+  fruitGeos.forEach(geo => geo.dispose());
+  petalGeo.dispose();
+  flowerCenterGeo.dispose();
+  mossGeo.dispose();
+  vineGeo.dispose();
+
+  return group;
+}
+
+// ── Ground Decorations ───────────────────────────────────────
+
+function buildGround(genome) {
+  const g = genome;
+  const group = new THREE.Group();
+
+  // Ground disc
+  const groundGeo = new THREE.CircleGeometry(8, 32);
+  const groundMat = new THREE.MeshStandardMaterial({
+    color: hsl(g.groundHue, g.groundSat, g.groundLight),
+    roughness: 1.0,
+  });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.01;
+  group.add(ground);
+
+  // Grass blades
+  if (g.grassDensity > 0.1) {
+    const grassMat = new THREE.MeshStandardMaterial({
+      color: hsl(g.grassHue, 0.6, 0.3),
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    });
+    const bladeGeo = new THREE.PlaneGeometry(0.03, 1);
+    const grassCount = Math.floor(g.grassDensity * 80);
+    for (let i = 0; i < grassCount; i++) {
+      const angle = randF(0, Math.PI * 2);
+      const dist = randF(0.5, 5);
+      const blade = new THREE.Mesh(bladeGeo, grassMat);
+      const h = g.grassHeight * randF(0.4, 1.3);
+      blade.scale.set(randF(0.8, 1.5), h, 1);
+      blade.position.set(
+        Math.cos(angle) * dist,
+        h * 0.5,
+        Math.sin(angle) * dist
+      );
+      blade.rotation.set(randF(-0.2, 0.1), randF(0, Math.PI * 2), randF(-0.15, 0.15));
+      group.add(blade);
+    }
+    bladeGeo.dispose();
+  }
+
+  // Mushrooms
+  if (g.mushroomDensity > 0.15) {
+    const mCapMat = new THREE.MeshStandardMaterial({
+      color: hsl(g.mushroomHue, 0.7, 0.45),
+      roughness: 0.5,
+      metalness: 0.05,
+    });
+    const mStemMat = new THREE.MeshStandardMaterial({
+      color: hsl(0.1, 0.2, 0.7),
+      roughness: 0.8,
+    });
+    const capGeo = new THREE.SphereGeometry(1, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const stemGeo = new THREE.CylinderGeometry(0.3, 0.35, 1, 6);
+
+    const mCount = Math.floor(g.mushroomDensity * 10);
+    for (let i = 0; i < mCount; i++) {
+      const ang = randF(0, Math.PI * 2);
+      const dist = randF(0.6, 4);
+      const ms = g.mushroomSize * randF(0.5, 1.5);
+      const px = Math.cos(ang) * dist;
+      const pz = Math.sin(ang) * dist;
+
+      const stem = new THREE.Mesh(stemGeo, mStemMat);
+      stem.scale.set(ms, ms * 1.2, ms);
+      stem.position.set(px, ms * 0.6, pz);
+      group.add(stem);
+
+      const cap = new THREE.Mesh(capGeo, mCapMat);
+      cap.scale.set(ms * 1.3, ms * 0.8, ms * 1.3);
+      cap.position.set(px, ms * 1.2, pz);
+      group.add(cap);
+    }
+    capGeo.dispose();
+    stemGeo.dispose();
+  }
+
+  // Fallen leaves around base
+  if (g.leafDensity > 0.3) {
+    const fallenMat = new THREE.MeshStandardMaterial({
+      color: hsl(g.leafHue + 0.05, g.leafSat * 0.6, g.leafLight * 0.7),
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    });
+    const fallenGeo = new THREE.CircleGeometry(1, 5);
+    const fCount = Math.floor(g.leafDensity * 15);
+    for (let i = 0; i < fCount; i++) {
+      const ang = randF(0, Math.PI * 2);
+      const dist = randF(0.3, 3.5);
+      const fl = new THREE.Mesh(fallenGeo, fallenMat);
+      const s = g.leafSize * randF(0.3, 0.7);
+      fl.scale.set(s, s, s);
+      fl.rotation.set(-Math.PI * 0.48 + randF(-0.1, 0.1), randF(0, Math.PI * 2), 0);
+      fl.position.set(Math.cos(ang) * dist, 0.01, Math.sin(ang) * dist);
+      group.add(fl);
+    }
+    fallenGeo.dispose();
+  }
+
+  // Fallen fruit
+  if (g.fruitDensity > 0.2) {
+    const fallenFruitMat = new THREE.MeshStandardMaterial({
+      color: hsl(g.fruitHue, g.fruitSat * 0.8, g.fruitLight * 0.8),
+      roughness: 0.5,
+    });
+    const ffGeo = new THREE.SphereGeometry(1, 6, 5);
+    const ffCount = Math.floor(g.fruitDensity * 6);
+    for (let i = 0; i < ffCount; i++) {
+      const ang = randF(0, Math.PI * 2);
+      const dist = randF(0.4, 3);
+      const ff = new THREE.Mesh(ffGeo, fallenFruitMat);
+      const s = g.fruitSize * randF(0.4, 0.8);
+      ff.scale.set(s, s * 0.85, s);
+      ff.position.set(Math.cos(ang) * dist, s * 0.4, Math.sin(ang) * dist);
+      group.add(ff);
+    }
+    ffGeo.dispose();
+  }
+
+  return group;
+}
+
+function getPerp(v) {
+  const a = Math.abs(v.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  return new THREE.Vector3().crossVectors(v, a).normalize();
+}
+
+function rotateAroundAxis(vec, axis, angle) {
+  vec.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(axis.clone().normalize(), angle));
+}
+
+// ── Scene Management ─────────────────────────────────────────
+
+const treeViews = [];
+
+function disposeViews() {
+  for (const v of treeViews) {
+    if (v.animId) cancelAnimationFrame(v.animId);
+    if (v.controls) v.controls.dispose();
+    v.renderer.dispose();
+    v.scene.traverse(obj => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+        else obj.material.dispose();
+      }
+    });
+  }
+  treeViews.length = 0;
+}
+
+function createTreeView(container, genome, cardW, cardH) {
+  const g = genome;
+  const scene = new THREE.Scene();
+  scene.background = hsl(g.skyHue, 0.3, g.skyLight);
+  scene.fog = new THREE.FogExp2(hsl(g.skyHue, 0.3, g.skyLight), g.fogDensity);
+
+  // Lights
+  const ambient = new THREE.AmbientLight(0x606080, 0.9);
+  scene.add(ambient);
+
+  const sun = new THREE.DirectionalLight(0xffeedd, 1.5);
+  sun.position.set(5, 10, 7);
+  scene.add(sun);
+
+  const fill = new THREE.DirectionalLight(0x8888ff, 0.3);
+  fill.position.set(-5, 3, -5);
+  scene.add(fill);
+
+  // Rim light for nice edges
+  const rim = new THREE.DirectionalLight(0xffffff, 0.2);
+  rim.position.set(0, 5, -8);
+  scene.add(rim);
+
+  // Ground + decorations
+  const ground = buildGround(genome);
+  scene.add(ground);
+
+  // Tree
+  const tree = buildTree(genome);
+  scene.add(tree);
+
+  // Camera framing
+  const bbox = new THREE.Box3().setFromObject(tree);
+  const center = new THREE.Vector3();
+  bbox.getCenter(center);
+  const size = new THREE.Vector3();
+  bbox.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z);
+
+  const pixelRatio = Math.min(window.devicePixelRatio, 2);
+  const camera = new THREE.PerspectiveCamera(38, cardW / cardH, 0.1, 200);
+  const camDist = maxDim * 1.5 + 3;
+  camera.position.set(camDist * 0.65, center.y + maxDim * 0.25, camDist * 0.65);
+  camera.lookAt(center);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setSize(cardW, cardH);
+  renderer.setPixelRatio(pixelRatio);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  container.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(center);
+  controls.enableZoom = false;
+  controls.enablePan = false;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 1.2;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minPolarAngle = Math.PI * 0.15;
+  controls.maxPolarAngle = Math.PI * 0.65;
+  controls.update();
+
+  let animId;
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  const view = { renderer, scene, camera, controls, animId };
+  treeViews.push(view);
+  return view;
+}
+
+// ── Trait Description ────────────────────────────────────────
+
+function describeTraits(g) {
+  const tags = [];
+  if (g.fruitDensity > 0.15) tags.push({ text: `Fruit: ${['Round','Long','Berry','Spiky'][g.fruitShape]}`, cls: 'fruit' });
+  if (g.flowerDensity > 0.12) tags.push({ text: `${g.flowerPetals}-Petal Flowers`, cls: 'flower' });
+  if (g.mossDensity > 0.15) tags.push({ text: 'Mossy', cls: 'moss' });
+  if (g.vineLength > 0.4) tags.push({ text: 'Vines', cls: 'moss' });
+  if (g.mushroomDensity > 0.2) tags.push({ text: 'Mushrooms', cls: '' });
+  if (g.leafEmissive > 0.08) tags.push({ text: 'Glowing Leaves', cls: '' });
+  if (g.barkMetalness > 0.08) tags.push({ text: 'Metallic Bark', cls: '' });
+  if (g.leafMix > 0.3 && g.leafMix < 0.7) tags.push({ text: 'Bicolor Leaves', cls: '' });
+  return tags;
+}
+
+// ── App State ────────────────────────────────────────────────
+
+let generation = 1;
+let population = [];
+let selectedIndex = -1;
+const POPULATION_SIZE = 9;
+
+function init() {
+  population = [];
+  for (let i = 0; i < POPULATION_SIZE; i++) population.push(randomGenome());
+  generation = 1;
+  selectedIndex = -1;
+  render();
+}
+
+function evolveFrom(parentGenome) {
+  const newPop = [cloneGenome(parentGenome)];
+  for (let i = 1; i < POPULATION_SIZE; i++) newPop.push(mutateGenome(parentGenome));
+  population = newPop;
+  generation++;
+  selectedIndex = -1;
+  render();
+}
+
+function render() {
+  disposeViews();
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+
+  document.getElementById('gen-num').textContent = generation;
+  document.getElementById('pop-num').textContent = population.length;
+  document.getElementById('mut-rate').textContent = MUT_LABELS[mutationRate];
+  document.getElementById('gene-count').textContent = GENE_COUNT;
+
+  document.getElementById('btn-evolve').disabled = selectedIndex < 0;
+
+  population.forEach((genome, i) => {
+    const card = document.createElement('div');
+    card.className = 'tree-card' + (i === selectedIndex ? ' selected' : '');
+
+    const badge = document.createElement('div');
+    badge.className = 'gen-badge';
+    badge.textContent = `Gen ${generation}`;
+    card.appendChild(badge);
+
+    if (i === 0 && generation > 1) {
+      const pb = document.createElement('div');
+      pb.className = 'parent-badge';
+      pb.textContent = 'Parent';
+      card.appendChild(pb);
+    }
+
+    // Trait tags
+    const traits = describeTraits(genome);
+    if (traits.length > 0) {
+      const tagContainer = document.createElement('div');
+      tagContainer.className = 'trait-tags';
+      for (const t of traits) {
+        const tag = document.createElement('span');
+        tag.className = 'trait-tag' + (t.cls ? ' ' + t.cls : '');
+        tag.textContent = t.text;
+        tagContainer.appendChild(tag);
+      }
+      card.appendChild(tagContainer);
+    }
+
+    const label = document.createElement('div');
+    label.className = 'label';
+    const info = document.createElement('span');
+    info.textContent = `D:${genome.depth} A:${Math.round(genome.angleLeft + genome.angleRight)}°`;
+    const hint = document.createElement('span');
+    hint.className = 'hint';
+    hint.textContent = 'Click to select';
+    label.appendChild(info);
+    label.appendChild(hint);
+    card.appendChild(label);
+
+    let pointerDown = null;
+    card.addEventListener('pointerdown', (e) => {
+      pointerDown = { x: e.clientX, y: e.clientY };
+    });
+    card.addEventListener('pointerup', (e) => {
+      if (!pointerDown) return;
+      const dx = e.clientX - pointerDown.x;
+      const dy = e.clientY - pointerDown.y;
+      if (Math.sqrt(dx * dx + dy * dy) < 6) {
+        selectedIndex = i;
+        document.querySelectorAll('.tree-card').forEach((c, j) => {
+          c.classList.toggle('selected', j === i);
+        });
+        document.getElementById('btn-evolve').disabled = false;
+      }
+      pointerDown = null;
+    });
+
+    grid.appendChild(card);
+
+    requestAnimationFrame(() => {
+      const rect = card.getBoundingClientRect();
+      createTreeView(card, genome, Math.floor(rect.width), 340);
+    });
+  });
+}
+
+// ── Controls ─────────────────────────────────────────────────
+
+document.getElementById('btn-evolve').addEventListener('click', () => {
+  if (selectedIndex >= 0) {
+    evolveFrom(population[selectedIndex]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+
+document.getElementById('btn-random').addEventListener('click', () => init());
+
+document.getElementById('btn-mutrate').addEventListener('click', () => {
+  mutationRate = (mutationRate + 1) % 3;
+  document.getElementById('btn-mutrate').textContent = `Mutation Rate: ${MUT_LABELS[mutationRate]}`;
+  document.getElementById('mut-rate').textContent = MUT_LABELS[mutationRate];
+});
+
+window.addEventListener('resize', () => {
+  clearTimeout(window._resizeTimer);
+  window._resizeTimer = setTimeout(() => render(), 300);
+});
+
+// ── Start ────────────────────────────────────────────────────
+init();
+</script>
+
+</body>
+</html>
